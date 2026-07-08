@@ -1,0 +1,20 @@
+# Phase 1 - Offline Knowledge Base
+# Core (Steps 1-4): no heavy deps
+pyyaml>=6.0
+numpy>=1.24
+
+# Steps 3 & 5 (semantic chunking + embeddings) - preinstalled on Kaggle GPU
+sentence-transformers>=2.6.0
+torch>=2.0            # provided by Kaggle image; pin only if reproducing locally
+
+# Step 5 (vector store)
+faiss-cpu>=1.7.4      # use faiss-gpu on Kaggle if available
+
+# Steps 6-7 (entity/relation extraction with Qwen2.5-7B-Instruct)
+transformers>=4.44
+accelerate>=0.33
+bitsandbytes>=0.43        # 4-bit NF4 quantization so Qwen-7B fits a single T4
+
+# Step 8 (graph export)
+pandas>=2.0
+pyarrow>=14.0        # parquet writer

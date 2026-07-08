@@ -1,0 +1,67 @@
+# ============================================================================
+# Phase 1 — Offline Knowledge Base : master configuration
+# ----------------------------------------------------------------------------
+# Every path/model/param the pipeline needs lives here. Code reads this file;
+# it never hard-codes values. Paths are resolved relative to the project root
+# (local) or the Kaggle mounts (auto-detected in paths.py).
+# ============================================================================
+
+project_name: enterprise-kb
+
+# --- Input -----------------------------------------------------------------
+# On Kaggle, set dataset_dir to the mounted dataset, e.g.
+#   /kaggle/input/wixqa
+# Locally it points at the repo's WixQA folder. paths.py picks automatically.
+input:
+  kb_corpus_relpath: "wix_kb_corpus/wix_kb_corpus.jsonl"
+  expected_article_types: ["article", "feature_request", "known_issue"]
+
+# --- Output ----------------------------------------------------------------
+# artifacts/phase1 locally  ->  /kaggle/working/artifacts/phase1 on Kaggle.
+output:
+  root_relpath: "artifacts/phase1"
+  articles_raw: "articles_raw.jsonl"
+  clean_articles: "clean_articles.jsonl"
+  chunks: "chunks.jsonl"
+  chunks_metadata: "chunks_metadata.jsonl"
+  vectorstore_dir: "vectorstore"
+  graph_dir: "graph"
+  manifest: "manifest.json"
+
+# --- Step 2 : cleaning -----------------------------------------------------
+cleaning:
+  # Phrases dropped as UI chrome. IMPORTANT: only list phrases that are
+  # effectively NEVER valid running prose, because the corpus is HTML-stripped
+  # and we substring-match. "Learn more" / "Click here" were removed from this
+  # list: they corrupt legitimate sentences ("they can learn more on ...").
+  boilerplate_markers:
+    - "Show me how"
+    - "Was this article helpful?"
+    - "Was this article helpful"
+    - "Back to top"
+  min_clean_chars: 40          # articles shorter than this after cleaning are flagged
+
+# --- Step 3 : semantic chunking (planned, not yet built) -------------------
+chunking:
+  min_tokens: 128
+  max_tokens: 512
+  breakpoint_percentile: 90    # similarity-drop threshold for a semantic boundary
+  embed_model_for_boundaries: "BAAI/bge-large-en-v1.5"
+
+# --- Step 5 : embeddings (planned) -----------------------------------------
+embedding:
+  model_name: "BAAI/bge-large-en-v1.5"
+  batch_size: 64
+  normalize: true
+  # bge needs this prefix on the QUERY side (Phase 2), NOT on stored passages.
+  query_prefix: "Represent this sentence for searching relevant passages: "
+
+# --- Steps 6-7 : entity + relation extraction (planned) --------------------
+extraction:
+  model_name: "Qwen/Qwen2.5-7B-Instruct"
+  load_in_4bit: true           # NF4 quant (~5GB) so it fits a single 16GB T4
+  checkpoint_every: 200        # flush progress every N chunks (resumable)
+  max_new_tokens: 1024
+
+# --- Reproducibility -------------------------------------------------------
+seed: 42
