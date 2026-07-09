@@ -128,12 +128,19 @@ class KnowledgeBase:
         edges = pd.read_parquet(self.graph_dir / "edges.parquet")
         return nodes, edges
 
-    # --- health ---
-    def summary(self) -> dict:
-        manifest = {}
+    # --- manifest (Phase 2+ reads build-time settings, e.g. bge query prefix) ---
+    def manifest(self) -> dict:
+        """The Phase 1 audit trail. Source of truth for how the KB was built
+        (embedding model, query prefix, model names) so later phases encode
+        queries exactly the way passages were encoded."""
         mpath = self.dir / "manifest.json"
         if mpath.exists():
-            manifest = json.loads(mpath.read_text(encoding="utf-8"))
+            return json.loads(mpath.read_text(encoding="utf-8"))
+        return {}
+
+    # --- health ---
+    def summary(self) -> dict:
+        manifest = self.manifest()
         return {
             "kb_dir": str(self.dir),
             "n_chunks": len(self._load_chunks()),

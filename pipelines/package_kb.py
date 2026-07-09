@@ -44,7 +44,12 @@ def verify(kb_dir: Path) -> dict:
     if missing_meta:
         problems.append(f"{len(missing_meta)} chunks have no metadata row")
 
-    # vector store: id_map entries must be real chunk_ids, count must match index
+    # vector store: id_map entries must be real chunk_ids, count must match
+    # index, AND every chunk must actually have a vector. The last check is the
+    # one that matters most: without it a KB embedded on a subset of chunks
+    # (e.g. built with run_phase1 --limit, which means 'chunks' in embed but
+    # 'articles' in the chunker) passes silently while half the corpus is
+    # unretrievable. That exact bug shipped in the mini KB (20 vecs / 42 chunks).
     vs = kb_dir / "vectorstore"
     id_map_path = vs / "id_map.json"
     if id_map_path.exists():
@@ -52,6 +57,22 @@ def verify(kb_dir: Path) -> dict:
         unknown = set(id_map) - chunk_ids
         if unknown:
             problems.append(f"{len(unknown)} id_map entries are not real chunk_ids")
+        unembedded = chunk_ids - set(id_map)
+        if unembedded:
+            problems.append(
+                f"{len(unembedded)} chunks have NO vector "
+                f"({len(id_map)} vectors for {len(chunk_ids)} chunks) — "
+                "vector store is incomplete; re-run Step 5 with no --limit")
+        emb_path = vs / "embeddings.npy"
+        if emb_path.exists():
+            try:
+                import numpy as np
+                n_emb = np.load(emb_path, mmap_mode="r").shape[0]
+                if n_emb != len(id_map):
+                    problems.append(
+                        f"embeddings.npy rows {n_emb} != id_map len {len(id_map)}")
+            except Exception as e:
+                problems.append(f"(info) could not read embeddings.npy: {e}")
         try:
             import faiss
             idx = faiss.read_index(str(vs / "index.faiss"))

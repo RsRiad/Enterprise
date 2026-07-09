@@ -18,3 +18,12 @@ bitsandbytes>=0.43        # 4-bit NF4 quantization so Qwen-7B fits a single T4
 # Step 8 (graph export)
 pandas>=2.0
 pyarrow>=14.0        # parquet writer
+
+# ---------------------------------------------------------------------------
+# Phase 2 - Retrieval Engine
+# No NEW packages: the cross-encoder re-ranker (BAAI/bge-reranker-large) runs
+# via sentence-transformers' CrossEncoder (already pinned above), the KG
+# retriever traverses the parquet graph with plain dicts (no networkx), and the
+# vector search reuses faiss + the stored embeddings.npy. Listed here only to
+# record the dependency intent.
+# sentence-transformers>=2.6.0   # also provides CrossEncoder for re-ranking
