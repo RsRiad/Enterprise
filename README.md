@@ -1,66 +1,128 @@
-# Phase 1 — Offline Knowledge Base
+```markdown
+# Enterprise RAG Pipeline
 
-Builds the two stores the rest of the framework consumes:
-**Unstructured Vector Store** (FAISS) + **Structured Knowledge Graph** (Neo4j-ready parquet).
+An end-to-end, citation-grounded Retrieval-Augmented Generation (RAG) framework built on a Wix QA knowledge base, designed for research-grade evaluation on commodity GPU hardware (Kaggle T4).
 
-## Pipeline (8 steps)
+## Project Goal
 
-| Step | Module | Input | Output |
-|------|--------|-------|--------|
-| 1 | `parse_articles.py` | `wix_kb_corpus.jsonl` | `articles_raw.jsonl` |
-| 2 | `clean_articles.py` | `articles_raw.jsonl` | `clean_articles.jsonl` |
-| 3 | `chunker.py` (GPU) | `clean_articles.jsonl` | `chunks.jsonl` |
-| 4 | `metadata_builder.py` | chunks + clean | `chunks_metadata.jsonl` |
-| 5 | `embed_chunks.py` (GPU) | `chunks.jsonl` | `vectorstore/{index.faiss,embeddings.npy,id_map.json}` |
-| 6 | `entity_extractor.py` (GPU) | `chunks.jsonl` | `graph/entities.jsonl` |
-| 7 | `relation_extractor.py` (GPU) | chunks + entities | `graph/relations.jsonl` |
-| 8 | `graph_builder.py` | metadata + entities + relations | `graph/{nodes,edges}.parquet` |
+Build a modular, verifiable RAG system that:
+- Retrieves relevant knowledge chunks for a natural-language query
+- Assembles a token-budgeted evidence context
+- Generates grounded answers with inline `[E#]` citations
+- Verifies factual consistency of each claim
+- Evaluates end-to-end quality with paper-ready metrics
 
-**Universal join key:** every store references `chunk_id = "{article_id}::{chunk_index}"`.
+## Dataset
 
-## Run it
+| Resource | Details |
+|---|---|
+| Knowledge Base | `wixqa-kb-1k` — 1,000 articles, 2,625 chunks |
+| Full Corpus | 6,221 articles (deferred to supercomputer) |
+| QA Set | Expert-written queries; answerable-subset filtered |
 
-Everything uses the **real data** and the **real models** (bge-large + Qwen2.5-7B).
-There are no mock/fake backends.
+## Architecture — 8 Phases
 
-### Quick check on a small real slice (GPU)
-```bash
-python -m enterprise.pipelines.run_phase1 --limit 20
 ```
-Runs all 8 steps on 20 real articles with the real models — fast sanity pass
-before committing to the full corpus.
-
-### Chunker invariant check (GPU; loads bge)
-```bash
-python -m enterprise.tests.validate_chunker --sample 100
-```
-Expect `PASS  all invariants hold`.
-
-### Full run on Kaggle (real models, T4×2)
-Use `enterprise/notebooks/kaggle_phase1.ipynb`, or:
-```bash
-python -m enterprise.pipelines.run_phase1 --config enterprise/configs/phase1.yaml
-```
-Steps 5–7 are **resumable** — re-run after a disconnect and they continue from
-the last checkpoint.
-
-### Run a sub-range
-```bash
-python -m enterprise.pipelines.run_phase1 --from 3 --to 4
-```
-
-### Load the graph into Neo4j (off-Kaggle, after Phase 1)
-```bash
-python -m enterprise.pipelines.load_neo4j --graph-dir artifacts/phase1/graph \
-    --uri neo4j+s://<id>.databases.neo4j.io --user neo4j --password '<pw>'
+Query
+  │
+  ▼
+Phase 1 ── KB Builder          chunk + embed articles → FAISS index
+  │
+  ▼
+Phase 2 ── Retrieval Agent     entity extraction → BM25 + dense hybrid → retrieval bundle
+  │
+  ▼
+Phase 3 ── UEC Assembler       token-budget packing (3072 + 512 reserve) → Unified Evidence Context
+  │
+  ▼
+Phase 4 ── Generator Agent     Qwen LLM → DraftAnswer with [E#] citations
+  │
+  ▼
+Phase 5 ── Reranker            cross-encoder reranking of retrieved chunks
+  │
+  ▼
+Phase 6 ── Answer Refiner      post-generation cleanup + abstain detection
+  │
+  ▼
+Phase 7 ── Verifier            NLI-based claim decomposition → SUPPORTED / REFUTED / NEI per citation
+  │
+  ▼
+Phase 8 ── Evaluator           ROUGE-L · Token-F1 · BERTScore-F1 → paper-ready report
 ```
 
-## Verification status
-- **Steps 1–2:** executed on the real 6,221-article corpus. ✅
-- **Steps 3–8:** run on Kaggle with the real models. Use `--limit 20` for a fast
-  first pass and `validate_chunker.py --sample 100` to confirm chunk invariants.
+## Key Design Decisions
 
-## bge query prefix (Phase 2 note)
-Stored passages have **no** prefix. Queries must be prefixed with
-`"Represent this sentence for searching relevant passages: "`
-(recorded in `manifest.json → step5_embed.query_prefix`).
+- **Shared Qwen backend** across retrieval (entity extraction) and generation — prevents double-load OOM on T4
+- **Retrieval bundle / UEC boundary** — Phase 2 output is a retrieval bundle; Phase 3 output is a UEC (Unified Evidence Context)
+- **Token counting** via Qwen tokenizer (not `len/4` heuristic)
+- **Answerable-subset evaluation** — abstained queries excluded from quality metrics but included in retrieval metrics
+- **Checkpoint/resume** — per-query JSONL append; Kaggle timeout-safe
+
+## Output Artifacts
+
+| Artifact | Format | Use |
+|---|---|---|
+| Per-query results | JSONL | Error analysis / appendix |
+| Summary statistics | JSON | Machine-readable metrics |
+| Evaluation report | Markdown | Paper table (paste-ready) |
+
+## Repository Structure
+
+```
+enterprise/
+├── configs/          # phase1.yaml … phase8.yaml
+├── pipelines/        # run_*.py entry points
+├── src/
+│   ├── kb/           # KB builder, FAISS index, LLM backend
+│   ├── retrieval/    # QueryProcessor, BM25+dense hybrid
+│   ├── context/      # UEC assembler, token counter
+│   ├── generation/   # prompt builder, GeneratorAgent, DraftAnswer
+│   ├── reranking/    # cross-encoder reranker
+│   ├── refinement/   # answer refiner, abstain detector
+│   ├── verification/ # claim decomposer, NLI verifier
+│   └── evaluation/   # metrics, evaluator, reporting
+└── tests/            # validate_*.py per phase (GPU-free where possible)
+```
+
+## Running on Kaggle
+
+```python
+# Setup (Cell 0)
+import os, subprocess
+subprocess.run(["pip", "install", "-r", "enterprise/requirements.txt"])
+KB_DIR = "/kaggle/input/<your-dataset>/wixqa-kb-1k"
+os.environ["KB_DIR"] = KB_DIR
+
+# Phase 3 — context assembly (Cell 4)
+!cd /kaggle/working && python -m enterprise.tests.validate_context --kb-dir "$KB_DIR"
+
+# Phase 8 — evaluation, 10-query dev slice (Cell 15)
+!cd /kaggle/working && python -m enterprise.pipelines.run_eval --kb-dir "$KB_DIR"
+
+# Phase 8 — full answerable set (Cell 16)
+!cd /kaggle/working && python -m enterprise.pipelines.run_eval --kb-dir "$KB_DIR" --limit 200
+```
+
+## Status
+
+| Phase | Description | Status |
+|---|---|---|
+| 1 | KB Builder | ✅ Kaggle-verified |
+| 2 | Retrieval Agent | ✅ Kaggle-verified |
+| 3 | UEC Assembler | ✅ Kaggle-verified |
+| 4 | Generator Agent | ✅ Kaggle-verified |
+| 5 | Reranker | ✅ Kaggle-verified |
+| 6 | Answer Refiner | ✅ Kaggle-verified |
+| 7 | Verifier | 🔄 Code written, pending run |
+| 8 | Evaluator | 🔄 Code written, pending run |
+
+## Requirements
+
+- Python 3.10+
+- CUDA GPU (T4 or better recommended)
+- See `enterprise/requirements.txt`
+
+## License
+
+MIT
+```
