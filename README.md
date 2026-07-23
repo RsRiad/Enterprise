@@ -25,33 +25,33 @@ There are no mock/fake backends.
 
 ### Quick check on a small real slice (GPU)
 ```bash
-python -m code.pipelines.run_phase1 --limit 20
+python -m enterprise.pipelines.run_phase1 --limit 20
 ```
 Runs all 8 steps on 20 real articles with the real models — fast sanity pass
 before committing to the full corpus.
 
 ### Chunker invariant check (GPU; loads bge)
 ```bash
-python -m code.tests.validate_chunker --sample 100
+python -m enterprise.tests.validate_chunker --sample 100
 ```
 Expect `PASS  all invariants hold`.
 
 ### Full run on Kaggle (real models, T4×2)
-Use `code/notebooks/kaggle_phase1.ipynb`, or:
+Use `enterprise/notebooks/kaggle_phase1.ipynb`, or:
 ```bash
-python -m code.pipelines.run_phase1 --config code/configs/phase1.yaml
+python -m enterprise.pipelines.run_phase1 --config enterprise/configs/phase1.yaml
 ```
 Steps 5–7 are **resumable** — re-run after a disconnect and they continue from
 the last checkpoint.
 
 ### Run a sub-range
 ```bash
-python -m code.pipelines.run_phase1 --from 3 --to 4
+python -m enterprise.pipelines.run_phase1 --from 3 --to 4
 ```
 
 ### Load the graph into Neo4j (off-Kaggle, after Phase 1)
 ```bash
-python -m code.pipelines.load_neo4j --graph-dir artifacts/phase1/graph \
+python -m enterprise.pipelines.load_neo4j --graph-dir artifacts/phase1/graph \
     --uri neo4j+s://<id>.databases.neo4j.io --user neo4j --password '<pw>'
 ```
 

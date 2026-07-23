@@ -1,6 +1,6 @@
 """Typed access to the Phase 2 retrieval configuration.
 
-One place turns ``code/configs/phase2.yaml`` into a small object graph so the
+One place turns ``enterprise/configs/phase2.yaml`` into a small object graph so the
 rest of the retrieval package reads ``cfg.fusion.alpha`` instead of digging
 through nested dicts (and typos fail loudly). Mirrors the Phase 1 convention of
 config-driven code — nothing downstream hard-codes a knob.
@@ -37,6 +37,8 @@ class KGParams:
     entity_link_top_k: int
     max_hops: int
     hop_decay: float
+    idf_weighting: bool           # discount hub entities by inverse mention-frequency
+    max_candidates: int           # cap KG-surfaced chunks added to the rerank pool
 
 
 @dataclass
@@ -59,6 +61,10 @@ class FusionParams:
     gamma: float
     meta_reliability: Dict[str, float]
     meta_default: float
+    pool_size: int      # only the top-N by rerank enter fusion/normalization
+    kg_gate: bool       # KG term only adds (never subtracts) — a pure boost
+    mode: str           # "banded" (tie-break) | "additive" (legacy weighted sum)
+    tie_band: float     # banded: rerank prob gap within which chunks are "tied"
 
 
 @dataclass
@@ -80,7 +86,7 @@ class RetrievalConfig:
     seed: int
 
     @classmethod
-    def load(cls, path: str | Path = "code/configs/phase2.yaml") -> "RetrievalConfig":
+    def load(cls, path: str | Path = "enterprise/configs/phase2.yaml") -> "RetrievalConfig":
         c = load_config(path)
         return cls(
             retrieval=RetrievalParams(**c["retrieval"]),

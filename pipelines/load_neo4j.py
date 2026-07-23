@@ -6,7 +6,7 @@ not host a persistent Neo4j server, which is why Phase 1 only *exports*.
 
 Usage:
     pip install neo4j pandas pyarrow
-    python -m code.pipelines.load_neo4j \
+    python -m enterprise.pipelines.load_neo4j \
         --graph-dir artifacts/phase1/graph \
         --uri neo4j+s://<id>.databases.neo4j.io \
         --user neo4j --password '<password>'

@@ -27,3 +27,20 @@ pyarrow>=14.0        # parquet writer
 # vector search reuses faiss + the stored embeddings.npy. Listed here only to
 # record the dependency intent.
 # sentence-transformers>=2.6.0   # also provides CrossEncoder for re-ranking
+
+# ---------------------------------------------------------------------------
+# Phase 3-6 - Context / Generator / Abstention / Decomposer
+# No NEW packages: reuse Qwen (transformers) + the shared bge/Qwen backends.
+
+# ---------------------------------------------------------------------------
+# Phase 7 - Verifier Agent
+# Primary judge = a DeBERTa MNLI/FEVER/ANLI cross-encoder via transformers
+# (already pinned). DeBERTa-v3 tokenizer needs sentencepiece + tiktoken.
+sentencepiece>=0.1.99
+tiktoken>=0.5
+
+# ---------------------------------------------------------------------------
+# Phase 8 - Evaluation
+# ROUGE-L and token-F1 are pure-python (no dep). BERTScore is optional
+# (do_bertscore=false skips it) and loads roberta-large via transformers.
+bert-score>=0.3.13

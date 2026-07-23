@@ -40,11 +40,20 @@ from .unified_context import build_uec
 
 @dataclass
 class RetrievalFlags:
-    """Ablation switches. All True == the full system."""
-    use_kg: bool = True
+    """Ablation switches. The DEFAULT is the production system (Option A):
+
+    rerank decides the ranking; the KG branch still runs so its triples enrich
+    the UEC as evidence, but KG proximity does NOT reorder results. On WixQA the
+    cross-encoder dominates and KG-as-a-ranking-signal was a net negative (it
+    helps only when its linked entities are discriminative, hurts on hub
+    entities) — see the fusion ablation. So we keep KG for evidence, not scoring.
+
+    Set use_fusion=True to run the (ablation-only) confidence-aware fusion path.
+    """
+    use_kg: bool = True        # run KG branch -> triples in the UEC (evidence)
     use_dedup: bool = True
     use_rerank: bool = True
-    use_fusion: bool = True   # if False, rank by rerank (or faiss) score alone
+    use_fusion: bool = False   # OFF by default (Option A). True = fusion ablation.
 
 
 class RetrievalAgent:
@@ -123,6 +132,7 @@ class RetrievalAgent:
             "n_after_dedup": len(cand_ids),
             "dropped_duplicates": dropped,
             "entities": pq.entities,
+            "kg_chunk_ids": list(kg.chunk_scores.keys()),  # chunks the KG branch scored
             "flags": flags.__dict__,
         }
         return build_uec(

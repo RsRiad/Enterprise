@@ -14,7 +14,7 @@ later phase:
 This loads bge-large, so run it on Kaggle (GPU) or anywhere with the model
 available. Use --sample to limit how many articles are checked.
 
-Run:  python -m code.tests.validate_chunker --sample 100
+Run:  python -m enterprise.tests.validate_chunker --sample 100
 """
 
 from __future__ import annotations
@@ -22,13 +22,13 @@ from __future__ import annotations
 import argparse
 import itertools
 
-from code.src.kb.io_utils import load_config, read_jsonl
-from code.src.kb.paths import Paths
-from code.src.kb.chunker import BGEEmbedder, chunk_article, split_sentences
+from enterprise.src.kb.io_utils import load_config, read_jsonl
+from enterprise.src.kb.paths import Paths
+from enterprise.src.kb.chunker import BGEEmbedder, chunk_article, split_sentences
 
 
 def main(sample_size: int) -> None:
-    config = load_config("code/configs/phase1.yaml")
+    config = load_config("enterprise/configs/phase1.yaml")
     paths = Paths(config)
     cfg_chunk = config["chunking"]
     emb = BGEEmbedder(

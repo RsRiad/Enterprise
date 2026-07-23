@@ -92,16 +92,16 @@ both.
 
 ```bash
 # smoke test (pure logic always; e2e if a vector store is mounted)
-python -m code.tests.validate_retrieval
+python -m enterprise.tests.validate_retrieval
 
 # inspect one query's UEC
-python -m code.pipelines.run_retrieval "How do I connect a custom domain?"
+python -m enterprise.pipelines.run_retrieval "How do I connect a custom domain?"
 
 # dense-only baseline, quick 20-query slice
-python -m code.pipelines.evaluate_retrieval --qa-set expertwritten --stages dense --limit 20
+python -m enterprise.pipelines.evaluate_retrieval --qa-set expertwritten --stages dense --limit 20
 
 # full ablation ladder (dense → +rerank → +kg → +fusion), write a report
-python -m code.pipelines.evaluate_retrieval --qa-set expertwritten --out report.json
+python -m enterprise.pipelines.evaluate_retrieval --qa-set expertwritten --out report.json
 ```
 
 See `PHASE2_OUTPUTS.md` for the UEC shape and the evaluation report shape.

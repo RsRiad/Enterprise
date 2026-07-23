@@ -15,7 +15,7 @@ like a heading (short, no terminal punctuation), use it; else fall back to the
 article title. This is advisory metadata (useful for citations/filtering), never
 a join key -- the join key is always chunk_id.
 
-Run:  python -m code.src.kb.metadata_builder --config code/configs/phase1.yaml
+Run:  python -m enterprise.src.kb.metadata_builder --config enterprise/configs/phase1.yaml
 """
 
 from __future__ import annotations
@@ -106,7 +106,7 @@ def run(config_path: str, dataset_dir: str | None = None) -> dict:
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Step 4 - build chunk metadata")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None)
     args = ap.parse_args()
     run(args.config, dataset_dir=args.dataset_dir)

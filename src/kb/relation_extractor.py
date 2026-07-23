@@ -13,7 +13,7 @@ Optionally conditions on the entities found in Step 6 (if entities.jsonl exists)
 to keep heads/tails consistent with the entity vocabulary. Same resumable,
 model-agnostic design as Step 6.
 
-Run:  python -m code.src.kb.relation_extractor --config code/configs/phase1.yaml
+Run:  python -m enterprise.src.kb.relation_extractor --config enterprise/configs/phase1.yaml
 """
 
 from __future__ import annotations
@@ -145,7 +145,7 @@ def run(config_path: str, dataset_dir: str | None = None,
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Step 7 - relation extraction")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None)
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()

@@ -4,8 +4,8 @@ Useful for eyeballing what the retriever returns for one question (the evidence
 chunks, their fused scores, the linked entities and KG triples) before trusting
 the aggregate eval numbers.
 
-    python -m code.pipelines.run_retrieval "How do I connect a custom domain?"
-    python -m code.pipelines.run_retrieval "..." --no-kg --json
+    python -m enterprise.pipelines.run_retrieval "How do I connect a custom domain?"
+    python -m enterprise.pipelines.run_retrieval "..." --no-kg --json
 """
 
 from __future__ import annotations
@@ -13,9 +13,9 @@ from __future__ import annotations
 import argparse
 import json
 
-from code.src.kb.kb_loader import KnowledgeBase
-from code.src.retrieval.config import RetrievalConfig
-from code.src.retrieval.retrieval_agent import RetrievalAgent, RetrievalFlags
+from enterprise.src.kb.kb_loader import KnowledgeBase
+from enterprise.src.retrieval.config import RetrievalConfig
+from enterprise.src.retrieval.retrieval_agent import RetrievalAgent, RetrievalFlags
 
 
 def _print_human(uec: dict) -> None:
@@ -46,7 +46,7 @@ def _print_human(uec: dict) -> None:
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Run retrieval for one query")
     ap.add_argument("query")
-    ap.add_argument("--config", default="code/configs/phase2.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase2.yaml")
     ap.add_argument("--kb-dir", default=None)
     ap.add_argument("--no-kg", action="store_true")
     ap.add_argument("--no-rerank", action="store_true")

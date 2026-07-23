@@ -14,7 +14,7 @@ boundary detection. We only fix things that are unambiguously safe.
 Each rule is a small function so rules are trivial to add, remove, or reorder.
 
 Run as a script:
-    python -m code.src.kb.clean_articles --config code/configs/phase1.yaml
+    python -m enterprise.src.kb.clean_articles --config enterprise/configs/phase1.yaml
 """
 
 from __future__ import annotations
@@ -145,7 +145,7 @@ def run(config_path: str, dataset_dir: str | None = None) -> dict:
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Step 2 - clean parsed articles")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None)
     args = ap.parse_args()
     run(args.config, dataset_dir=args.dataset_dir)

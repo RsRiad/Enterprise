@@ -1,0 +1,33 @@
+# ============================================================================
+# Phase 5 — Limitation / Abstention Agent : master configuration
+# ----------------------------------------------------------------------------
+# A DETERMINISTIC, signal-based gate. It reads the Phase 4 DraftAnswer + the
+# Phase 3 UEC, computes support signals, and decides: answer or abstain. NO LLM
+# call — reproducible, fast, GPU-free, and every threshold is an ablation knob.
+#
+# This is a COVERAGE / SUPPORT check, not a truth check. Whether each claim is
+# actually entailed by its cited chunk is Phase 6 (verifier). Here we only ask:
+# is the draft grounded enough to be worth showing at all?
+# ============================================================================
+
+project_name: enterprise-abstention
+
+abstention:
+  # --- hard abstain gates (ANY triggers abstain) ---------------------------
+  require_valid_draft: true       # mechanical-failure drafts (empty/truncated) -> abstain
+  respect_generator_flag: true    # honor Phase 4's insufficient_evidence flag
+  min_valid_citations: 1          # a draft with zero grounded citations is not answerable
+
+  # Optional weak-retrieval gate. rerank scores are cross-encoder logits whose
+  # scale we have NOT characterized on this KB yet, so this defaults to null
+  # (disabled) — enabling it with a wrong floor would abstain on good answers.
+  # Turn on + tune at Phase 7 once the score distribution is known.
+  min_top_rerank_score: null
+
+  # --- soft signals (downgrade confidence, do NOT abstain) -----------------
+  # confidence starts "high"; each triggered soft signal steps it down one level
+  # (high -> medium -> low). These become "limitations" surfaced with the answer.
+  low_coverage_ratio: 0.34        # distinct cited chunks / available evidence below this -> downgrade
+
+  # --- abstention message --------------------------------------------------
+  abstain_message: "I don't have enough reliable information in the knowledge base to answer this question confidently."

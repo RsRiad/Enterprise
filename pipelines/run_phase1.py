@@ -6,20 +6,20 @@ entity/relation extraction). No mock/fake backends exist anywhere.
 
 Examples:
     # full pipeline (Kaggle, GPU)
-    python -m code.pipelines.run_phase1 --config code/configs/phase1.yaml
+    python -m enterprise.pipelines.run_phase1 --config enterprise/configs/phase1.yaml
 
     # only chunking through metadata
-    python -m code.pipelines.run_phase1 --from 3 --to 4
+    python -m enterprise.pipelines.run_phase1 --from 3 --to 4
 
     # quick end-to-end check on 20 REAL articles (still real models, small slice)
-    python -m code.pipelines.run_phase1 --limit 20
+    python -m enterprise.pipelines.run_phase1 --limit 20
 """
 
 from __future__ import annotations
 
 import argparse
 
-from code.src.kb import (
+from enterprise.src.kb import (
     parse_articles, clean_articles, chunker, metadata_builder,
     embed_chunks, entity_extractor, relation_extractor, graph_builder,
 )
@@ -46,7 +46,7 @@ def run(config: str, dataset_dir: str | None, start: int, end: int,
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Run Phase 1 pipeline (real data + real models)")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None)
     ap.add_argument("--from", dest="start", type=int, default=1)
     ap.add_argument("--to", dest="end", type=int, default=8)

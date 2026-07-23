@@ -1,0 +1,38 @@
+# ============================================================================
+# Phase 6 — Decomposer Agent : master configuration
+# ----------------------------------------------------------------------------
+# The decomposer turns a Phase 4 draft answer into a list of ATOMIC claims, each
+# bound to the [E#] markers (and resolved chunk_ids) it cites. It does NOT verify
+# truth — that is the later Verifier phase. Its ONE job is to produce verifiable
+# units without breaking the claim<->evidence binding.
+#
+# Two modes (mode = "deterministic" | "llm_refine"):
+#   deterministic (default) — one claim per sentence, inline [E#] = its evidence.
+#                             No GPU, reproducible, binding is exact.
+#   llm_refine              — start deterministic, then ask Qwen to split each
+#                             sentence into atomic sub-claims that INHERIT that
+#                             sentence's markers. Finer units for the verifier,
+#                             at the cost of an LLM call + non-determinism.
+#                             This is an ablation dimension for the writeup.
+# ============================================================================
+
+project_name: enterprise-decomposer
+
+decomposer:
+  mode: deterministic          # "deterministic" | "llm_refine"
+
+  # A claim shorter than this (after stripping [E#] markers) is dropped as
+  # non-substantive — e.g. a stray "Note:" fragment left by sentence splitting.
+  min_claim_chars: 12
+
+  # An "uncited" claim (no [E#] in its sentence) is kept but flagged uncited=true.
+  # The verifier will treat uncited claims as unsupported; the decomposer only
+  # flags them, never judges. Set false to DROP uncited claims instead of flagging.
+  keep_uncited: true
+
+  # --- llm_refine only (ignored in deterministic mode) ---------------------
+  # Shares Phase 1/2/4's Qwen backend (single 4-bit load on a T4). Short output:
+  # we only need a small JSON list of sub-claims per sentence.
+  model_name: "Qwen/Qwen2.5-7B-Instruct"
+  load_in_4bit: true
+  refine_max_new_tokens: 384

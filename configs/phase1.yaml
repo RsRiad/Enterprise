@@ -60,7 +60,7 @@ embedding:
 extraction:
   model_name: "Qwen/Qwen2.5-7B-Instruct"
   load_in_4bit: true           # NF4 quant (~5GB) so it fits a single 16GB T4
-  checkpoint_every: 200        # flush progress every N chunks (resumable)
+  checkpoint_every: 50         # flush progress every N chunks (resumable across Kaggle 12h limits)
   max_new_tokens: 1024
 
 # --- Reproducibility -------------------------------------------------------

@@ -1,0 +1,58 @@
+# ============================================================================
+# Phase 7 — Verifier Agent : master configuration
+# ----------------------------------------------------------------------------
+# The verifier is the hallucination-measurement core. It takes each atomic claim
+# from Phase 6 (bound to its cited [E#] chunk_ids) and checks it against the
+# ACTUAL evidence text, emitting a 3-way verdict:
+#     SUPPORTED       — the evidence entails the claim
+#     NOT_SUPPORTED   — the evidence is silent on the claim
+#     CONTRADICTED    — the evidence asserts the opposite (the dangerous case)
+#
+# Two research-grade decisions are baked in (both user-approved):
+#
+#   1. SEPARATE JUDGE (no self-verification). The generator is Qwen; the primary
+#      judge is a purpose-built NLI/entailment model, so the metric is not the
+#      generator grading its own work. Optionally a SECOND judge (an LLM) runs
+#      too and we report inter-judge agreement (Cohen's kappa) as an ablation.
+#
+#   2. TWO-STAGE SCOPE (citation faithfulness vs. groundedness). A claim is first
+#      checked against ONLY its cited chunk(s). If NOT_SUPPORTED there, it is
+#      retried against the rest of the UEC. This separates three outcomes:
+#        supported_cited  -> faithful AND correctly cited      (best)
+#        supported_uec    -> grounded but mis-cited            (citation bug)
+#        unsupported      -> not in any retrieved evidence     (hallucination)
+# ============================================================================
+
+project_name: enterprise-verifier
+
+verifier:
+  # --- primary judge: NLI / entailment model (separate from the generator) --
+  # A DeBERTa-v3 MNLI+FEVER+ANLI model: purpose-built for (premise, hypothesis)
+  # entailment, ~400M params, runs comfortably beside the 4-bit Qwen on one T4,
+  # deterministic, and has NO stake in the generator's output.
+  nli_model_name: "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli"
+  # entailment prob >= this -> SUPPORTED; contradiction prob >= this -> CONTRADICTED;
+  # otherwise NOT_SUPPORTED (neutral / evidence silent).
+  entail_threshold: 0.50
+  contradict_threshold: 0.50
+
+  # --- two-stage evidence scope --------------------------------------------
+  uec_fallback: true            # if cited chunks don't support, retry vs rest of UEC
+  # An uncited claim (Phase 6 uncited=true) has no evidence to check -> it is
+  # NOT_SUPPORTED by definition (strict grounding). No model call is spent on it.
+
+  # --- answer-level aggregation --------------------------------------------
+  # faithfulness = supported / total claims. Answer verdict:
+  #   unfaithful          if any CONTRADICTED, or faithfulness < min_faithful
+  #   partially_faithful  if some NOT_SUPPORTED but none contradicted
+  #   faithful            if all SUPPORTED
+  min_faithful: 0.99            # <1.0 leaves room for a rounding/edge claim
+
+  # --- secondary judge (ablation): a SECOND, different judge for agreement --
+  # Off by default (needs the shared Qwen). When on, every claim is also judged
+  # by the LLM and we report agreement (kappa) between the two judges. This is
+  # the "how trustworthy is the NLI judge" evidence, not the primary metric.
+  secondary_llm_judge: false
+  llm_model_name: "Qwen/Qwen2.5-7B-Instruct"
+  llm_load_in_4bit: true
+  llm_max_new_tokens: 256

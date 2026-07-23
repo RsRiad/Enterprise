@@ -15,16 +15,20 @@ parallel reimplementation:
 
     dense        use_kg=F use_dedup=F use_rerank=F use_fusion=F
     +rerank      use_rerank=T
-    +dedup       use_dedup=T
-    +kg          use_kg=T
-    +fusion      use_fusion=T   (full system)
+    +kg          use_kg=T                 <- PRODUCTION config (Option A):
+                                             rerank ranks; KG adds evidence only
+    +fusion      use_fusion=T             <- NEGATIVE ablation: letting KG/meta
+                                             reorder via weighted sum REGRESSES
+                                             below rerank (KG proximity too noisy
+                                             a ranking signal on this corpus), so
+                                             fusion is reported, not shipped.
 
 Examples:
     # full ladder on the expertwritten set (Kaggle, GPU)
-    python -m code.pipelines.evaluate_retrieval --qa-set expertwritten
+    python -m enterprise.pipelines.evaluate_retrieval --qa-set expertwritten
 
     # dense-only baseline, quick 20-query slice
-    python -m code.pipelines.evaluate_retrieval --qa-set expertwritten \
+    python -m enterprise.pipelines.evaluate_retrieval --qa-set expertwritten \
         --stages dense --limit 20
 """
 
@@ -36,11 +40,11 @@ import math
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from code.src.kb.io_utils import read_jsonl
-from code.src.kb.kb_loader import KnowledgeBase
-from code.src.kb.paths import resolve_input_dir
-from code.src.retrieval.config import RetrievalConfig
-from code.src.retrieval.retrieval_agent import RetrievalAgent, RetrievalFlags
+from enterprise.src.kb.io_utils import read_jsonl
+from enterprise.src.kb.kb_loader import KnowledgeBase
+from enterprise.src.kb.paths import resolve_input_dir
+from enterprise.src.retrieval.config import RetrievalConfig
+from enterprise.src.retrieval.retrieval_agent import RetrievalAgent, RetrievalFlags
 
 
 # --- ablation ladder: cumulative flags ------------------------------------
@@ -169,7 +173,7 @@ def _cli() -> None:
                     choices=list(STAGES.keys()),
                     help="ablation stages to run (default: full ladder)")
     ap.add_argument("--limit", type=int, default=None)
-    ap.add_argument("--config", default="code/configs/phase2.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase2.yaml")
     ap.add_argument("--kb-dir", default=None)
     ap.add_argument("--dataset-dir", default=None)
     ap.add_argument("--out", default=None, help="write JSON report here")

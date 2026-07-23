@@ -15,7 +15,7 @@ Locating the KB (first hit wins):
     4. local build output:        <repo>/artifacts/phase1
 
 Typical use in a later phase:
-    from code.src.kb.kb_loader import KnowledgeBase
+    from enterprise.src.kb.kb_loader import KnowledgeBase
     kb = KnowledgeBase.open()          # auto-locate
     ch = kb.get_chunk("abc::0")        # chunk dict
     md = kb.get_metadata("abc::0")     # metadata dict (url, title, section...)

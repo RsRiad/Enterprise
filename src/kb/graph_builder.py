@@ -21,7 +21,7 @@ Outputs:
 The Entity-REL-Entity edges carry ``evidence_chunk_id`` so Phase 6 can trace any
 graph fact back to the exact chunk that supports it.
 
-Run:  python -m code.src.kb.graph_builder --config code/configs/phase1.yaml
+Run:  python -m enterprise.src.kb.graph_builder --config enterprise/configs/phase1.yaml
 """
 
 from __future__ import annotations
@@ -165,7 +165,7 @@ def run(config_path: str, dataset_dir: str | None = None) -> dict:
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Step 8 - build + export graph")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None)
     args = ap.parse_args()
     run(args.config, dataset_dir=args.dataset_dir)

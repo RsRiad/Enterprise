@@ -30,6 +30,7 @@ Two-stage retrieval:
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -66,6 +67,7 @@ class KGRetriever:
         self._entity_names: List[str] = []             # row-aligned to _entity_ids/_emb
         self._entity_ids: List[str] = []
         self._entity_emb: Optional[np.ndarray] = None
+        self._idf: Dict[str, float] = {}              # entity_node -> IDF weight
 
     # --- one-time graph assembly ------------------------------------------
     def _build(self) -> None:
@@ -100,6 +102,16 @@ class KGRetriever:
                 rel_adj[str(e.dst)].append((str(e.src), triple))
         self._mentions = dict(mentions)
         self._rel_adj = dict(rel_adj)
+
+        # IDF over the mention graph: an entity mentioned by many chunks is a hub
+        # (low information); a rare entity is discriminative. idf = ln(1 + N/df).
+        # N = number of distinct chunks that appear in any MENTIONS edge.
+        mentioned_chunks = {c for cids in mentions.values() for c in cids}
+        n_chunks = max(len(mentioned_chunks), 1)
+        self._idf = {
+            node: math.log(1.0 + n_chunks / max(len(set(cids)), 1))
+            for node, cids in mentions.items()
+        }
 
         if self._entity_names:
             self._entity_emb = self.embedder.encode(self._entity_names)  # normalized
@@ -179,11 +191,23 @@ class KGRetriever:
         # --- Phase B: score chunks from the entities that mention them ---------
         # Each reached entity adds its best weight ONCE to every chunk that
         # mentions it; multiple distinct query-relevant entities on one chunk
-        # legitimately accumulate.
+        # legitimately accumulate. IDF-weighting (default) scales each entity's
+        # contribution by ln(1 + N/df) so a hub like "site" (mentioned by most
+        # chunks) adds ~0 and a discriminative entity dominates — the fix for
+        # generic overview articles outranking the specific answer.
+        use_idf = self.cfg.kg.idf_weighting
         chunk_scores: Dict[str, float] = defaultdict(float)
         for node, weight in reach.items():
+            w = weight * self._idf.get(node, 1.0) if use_idf else weight
             for cid in self._mentions.get(node, []):
-                chunk_scores[cid] += weight
+                chunk_scores[cid] += w
+
+        # Cap the surfaced set: a linked hub can mention thousands of chunks, but
+        # only the highest-scoring KG chunks should join the rerank pool.
+        cap = self.cfg.kg.max_candidates
+        if cap and len(chunk_scores) > cap:
+            top = sorted(chunk_scores.items(), key=lambda kv: kv[1], reverse=True)[:cap]
+            chunk_scores = dict(top)
 
         result.chunk_scores = dict(chunk_scores)
         result.chunk_triples = dict(chunk_triples)

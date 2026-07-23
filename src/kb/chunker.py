@@ -13,7 +13,7 @@ Boundaries are detected with the real bge-large-en-v1.5 embedder
 boundaries and retrieval share one notion of similarity.
 
 Run as a script:
-    python -m code.src.kb.chunker --config code/configs/phase1.yaml
+    python -m enterprise.src.kb.chunker --config enterprise/configs/phase1.yaml
 """
 
 from __future__ import annotations
@@ -256,7 +256,7 @@ def run(config_path: str, dataset_dir: str | None = None,
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Step 3 - semantic chunking")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None)
     ap.add_argument("--limit", type=int, default=None, help="chunk only first N articles")
     args = ap.parse_args()

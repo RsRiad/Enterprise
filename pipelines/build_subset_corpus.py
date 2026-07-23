@@ -18,13 +18,13 @@ The output is written in the RAW corpus format (id, url, contents, article_type)
 at ``<out_dir>/wix_kb_corpus/wix_kb_corpus.jsonl`` so Phase 1 consumes it with
 NO code change — just point at it:
 
-    python -m code.pipelines.build_subset_corpus \
+    python -m enterprise.pipelines.build_subset_corpus \
         --wixqa-dir /kaggle/input/<wixqa> --out-dir /kaggle/working/wixqa_subset \
         --qa-sets expertwritten simulated --target 1000
 
     # then build the KB on the subset, NO --limit (that flag is what corrupted
     # the mini KB: it means 'articles' in the chunker but 'chunks' in embed):
-    python -m code.pipelines.run_phase1 --dataset-dir /kaggle/working/wixqa_subset
+    python -m enterprise.pipelines.run_phase1 --dataset-dir /kaggle/working/wixqa_subset
 
 IMPORTANT: never use run_phase1 --limit to size a real KB. Slice the corpus here
 (all steps then process the SAME complete set -> chunks == vectors == graph).
@@ -38,9 +38,9 @@ import random
 from pathlib import Path
 from typing import Dict, List, Set
 
-from code.src.kb.io_utils import read_jsonl
-from code.src.kb.schemas import FIELD_ID
-from code.src.kb.paths import resolve_input_dir
+from enterprise.src.kb.io_utils import read_jsonl
+from enterprise.src.kb.schemas import FIELD_ID
+from enterprise.src.kb.paths import resolve_input_dir
 
 
 # QA-set locations relative to the WixQA root (mirror phase2.yaml eval.qa_sets).
@@ -130,7 +130,7 @@ def run(wixqa_dir: str | None, out_dir: str, qa_sets: List[str],
             n += 1
     print(f"[subset] wrote {n} articles -> {out_corpus}")
     print(f"[subset] build the KB with:\n"
-          f"    python -m code.pipelines.run_phase1 --dataset-dir {out_dir}")
+          f"    python -m enterprise.pipelines.run_phase1 --dataset-dir {out_dir}")
 
     manifest = {"source": str(corpus_path), "out": str(out_corpus),
                 "qa_sets": qa_sets, "seed": seed, **stats}

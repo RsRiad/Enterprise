@@ -13,7 +13,7 @@ Design:
     written with an empty entity list (never silently dropped) so downstream
     counts stay consistent.
 
-Run:  python -m code.src.kb.entity_extractor --config code/configs/phase1.yaml
+Run:  python -m enterprise.src.kb.entity_extractor --config enterprise/configs/phase1.yaml
 """
 
 from __future__ import annotations
@@ -129,7 +129,7 @@ def run(config_path: str, dataset_dir: str | None = None,
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Step 6 - entity extraction")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None)
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()

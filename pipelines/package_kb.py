@@ -10,7 +10,7 @@ Publishing that zip as a versioned dataset (e.g. wixqa-kb-v1) is what makes the
 KB permanent and reusable: Phases 2-7 just add it as a read-only input.
 
 Usage (Kaggle cell or CLI):
-    python -m code.pipelines.package_kb --kb-dir /kaggle/working/artifacts/phase1 \
+    python -m enterprise.pipelines.package_kb --kb-dir /kaggle/working/artifacts/phase1 \
         --out /kaggle/working/wixqa_kb_v1.zip
 """
 

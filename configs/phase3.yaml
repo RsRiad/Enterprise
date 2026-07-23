@@ -1,0 +1,48 @@
+# ============================================================================
+# Phase 3 — Unified Evidence Context (UEC) : master configuration
+# ----------------------------------------------------------------------------
+# Phase 2 hands Phase 3 a ranked "retrieval bundle" (rerank order, chunk-centric,
+# with KG triples attached). Phase 3's ONE job is to turn that into a
+# generation-ready UEC: token-budgeted so it fits the generator's window,
+# [E#]-numbered so every claim can cite an exact chunk, and serialized into the
+# text block that drops straight into the Phase 4 prompt.
+#
+# Every knob lives here so code never hard-codes a value. token_budget /
+# ordering / kg.max_facts are ablation dimensions for the Phase 7 writeup.
+# ============================================================================
+
+project_name: enterprise-context
+
+context:
+  # --- how deep a candidate list to pull from Phase 2 ----------------------
+  # Phase 2's production UEC keeps final_k=8. Phase 3 asks for a DEEPER list so
+  # there is something to trim: we budget over `candidate_pool` and keep at most
+  # `max_evidence`. If the pool == max_evidence there is no real trimming.
+  candidate_pool: 15        # chunks requested from Phase 2 (retrieve top_k)
+  max_evidence: 8           # hard cap on chunks kept in the UEC
+
+  # --- token budgeting -----------------------------------------------------
+  # Budget is for the EVIDENCE block only. `reserve_answer` is held back for the
+  # model's generation so prompt + answer never overflow the context window.
+  token_budget: 3072        # ceiling for the serialized evidence block
+  reserve_answer: 512       # tokens reserved for the generated answer
+  per_chunk_overhead: 12    # est. framing tokens per chunk ([E#] header + source line)
+
+  # Count with the GENERATOR's tokenizer (Qwen), not the chunk's stored
+  # token_count — that was produced by the bge tokenizer at build time and runs
+  # ~10-20% off Qwen, which would make the budget wrong. Only the tokenizer
+  # loads (a few MB), never the 7B weights, so this is cheap and needs no GPU.
+  # If the tokenizer can't be loaded, the counter falls back to a len/4 heuristic.
+  count_with_generator_tokenizer: true
+  generator_model: "Qwen/Qwen2.5-7B-Instruct"
+
+  # Presentation order of the kept evidence:
+  #   rank            -> keep Phase 2's rerank order (default)
+  #   article_grouped -> stable-group chunks from the same article together
+  #                      (ablation: does grouping help the generator?)
+  ordering: rank
+
+  # --- knowledge-graph facts -----------------------------------------------
+  kg:
+    include: true          # append a "KG FACTS" block of supporting triples
+    max_facts: 20          # cap triples so the block never dominates the budget

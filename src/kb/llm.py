@@ -17,7 +17,8 @@ from typing import Protocol
 
 
 class LLMBackend(Protocol):
-    def generate(self, prompt: str, system: str = "") -> str: ...
+    def generate(self, prompt: str, system: str = "",
+                 max_new_tokens: "int | None" = None) -> str: ...
 
 
 # --- real backend ----------------------------------------------------------
@@ -59,7 +60,12 @@ class QwenBackend:
             self._model = AutoModelForCausalLM.from_pretrained(self.model_name, **kwargs)
         return self._tok, self._model
 
-    def generate(self, prompt: str, system: str = "") -> str:
+    def generate(self, prompt: str, system: str = "",
+                 max_new_tokens: "int | None" = None) -> str:
+        # Per-call max_new_tokens override lets one shared backend serve both
+        # short entity extraction (Phase 2) and longer answer generation
+        # (Phase 4) without reloading the model. Falls back to the instance
+        # default when not supplied.
         tok, model = self._ensure()
         messages = []
         if system:
@@ -69,7 +75,9 @@ class QwenBackend:
             messages, tokenize=False, add_generation_prompt=True)
         inputs = tok([text], return_tensors="pt").to(model.device)
         out = model.generate(
-            **inputs, max_new_tokens=self.max_new_tokens, do_sample=False)
+            **inputs,
+            max_new_tokens=max_new_tokens or self.max_new_tokens,
+            do_sample=False)
         gen = out[0][inputs.input_ids.shape[1]:]
         return tok.decode(gen, skip_special_tokens=True)
 

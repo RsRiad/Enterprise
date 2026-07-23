@@ -20,7 +20,7 @@ Resumable: embeddings are computed in blocks and cached to embeddings.npy via a
 sidecar progress file, so a killed Kaggle session resumes instead of recomputing
 all vectors.
 
-Run:  python -m code.src.kb.embed_chunks --config code/configs/phase1.yaml
+Run:  python -m enterprise.src.kb.embed_chunks --config enterprise/configs/phase1.yaml
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ def run(config_path: str, dataset_dir: str | None = None,
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Step 5 - embed chunks + FAISS")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None)
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()

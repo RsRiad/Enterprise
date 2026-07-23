@@ -1,0 +1,44 @@
+# ============================================================================
+# Phase 8 — Evaluation : master configuration
+# ----------------------------------------------------------------------------
+# Runs the FULL pipeline (retrieve -> assemble -> generate -> abstain ->
+# decompose -> verify) over a WixQA QA set and aggregates paper-ready metrics in
+# four families:
+#   Retrieval    recall@k / MRR / nDCG@k vs gold article_ids  (Phase 2)
+#   Quality      ROUGE-L / token-F1 / BERTScore-F1 vs reference answer
+#   Faithfulness faithfulness / citation-faithfulness / contradiction-rate (Phase 7)
+#   Abstention   abstain-rate / answered-rate  (Phase 5)
+#
+# Methodology note baked into the code: the Kaggle KB is the 1k subset, not the
+# full corpus, so we evaluate on the ANSWERABLE SUBSET (queries whose gold
+# article_ids exist in this KB) and report N explicitly. Quality metrics are
+# computed on ANSWERED queries only (scoring an abstention against a reference is
+# meaningless); abstain-rate is reported separately.
+# ============================================================================
+
+project_name: enterprise-evaluation
+
+evaluation:
+  qa_set: expertwritten          # human-written references = most trustworthy quality signal
+  answerable_only: true          # keep only queries whose gold articles are in this KB
+  limit: 10                      # dev slice; raise to null/200 for the full run
+
+  # --- which metric families to compute ------------------------------------
+  do_retrieval: true
+  do_quality: true
+  do_faithfulness: true
+
+  # ROUGE-L + token-F1 are pure-python (no download). BERTScore loads roberta-large
+  # (~1.4GB) on the GPU — turn off for a fast no-download smoke run.
+  do_bertscore: true
+  bertscore_model: "roberta-large"
+
+  # --- checkpoint / resume -------------------------------------------------
+  # Per-query results are appended to this JSONL as they complete; a re-run skips
+  # questions already present, so a Kaggle timeout never loses finished work.
+  # Delete the file to force a clean run.
+  checkpoint_path: "/kaggle/working/eval_expertwritten.jsonl"
+  summary_path: "/kaggle/working/eval_summary.json"
+  report_md_path: "/kaggle/working/eval_report.md"
+
+  k_values: [1, 3, 5, 10]

@@ -10,7 +10,7 @@ a text-quality concern. Keeping them apart means we can re-run cleaning with new
 rules without re-reading the source, and any parse errors are caught early.
 
 Run as a script:
-    python -m code.src.kb.parse_articles --config code/configs/phase1.yaml
+    python -m enterprise.src.kb.parse_articles --config enterprise/configs/phase1.yaml
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ def run(config_path: str, dataset_dir: str | None = None) -> dict:
 
 def _cli() -> None:
     ap = argparse.ArgumentParser(description="Step 1 - parse raw KB corpus")
-    ap.add_argument("--config", default="code/configs/phase1.yaml")
+    ap.add_argument("--config", default="enterprise/configs/phase1.yaml")
     ap.add_argument("--dataset-dir", default=None, help="override WixQA location")
     args = ap.parse_args()
     run(args.config, dataset_dir=args.dataset_dir)

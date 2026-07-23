@@ -1,0 +1,34 @@
+# ============================================================================
+# Phase 4 — Generator Agent : master configuration
+# ----------------------------------------------------------------------------
+# The generator is a STATELESS function: (query, UEC) -> grounded draft answer.
+# It does NOT retrieve, rerank, or verify. It reads ONLY the Phase 3 UEC's
+# serialized [E#] evidence block and writes an answer that cites [E#] inline.
+#
+# Every knob lives here so code never hard-codes a value. Decoding is greedy
+# (do_sample off) for reproducible eval — matches how Phase 1 ran Qwen.
+# ============================================================================
+
+project_name: enterprise-generator
+
+generator:
+  # --- model ---------------------------------------------------------------
+  # Reuse Phase 1's Qwen backend (get_qwen_backend singleton). On a T4 the SAME
+  # resident 4-bit model serves query-entity extraction (Phase 2) and generation,
+  # so a single backend must be shared across both — never load Qwen twice.
+  model_name: "Qwen/Qwen2.5-7B-Instruct"
+  load_in_4bit: true
+  max_new_tokens: 512        # answer length ceiling (matches Phase 3 reserve_answer)
+
+  # --- validation (format-only, NOT verification) --------------------------
+  # The validator checks shape, not truth. Truth is Phase 6's job. These bound
+  # obviously-broken drafts (empty / truncated / citing evidence that isn't there).
+  min_answer_chars: 20       # below this the draft is treated as empty/failed
+  max_repeat_ratio: 0.5      # > this fraction of duplicate sentences -> flag
+
+  # --- abstention boundary -------------------------------------------------
+  # The generator NEVER refuses. If evidence looks insufficient it still drafts,
+  # but raises insufficient_evidence=true so the Phase 5 Limitation/Abstention
+  # agent can make the actual abstain decision. Keeping the two separate avoids
+  # double-refusal and lets Phase 5 own that policy.
+  insufficient_marker: "INSUFFICIENT_EVIDENCE"   # token the model emits when it can't answer

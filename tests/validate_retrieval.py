@@ -9,8 +9,8 @@ Two layers, so useful signal exists even where models/KB aren't present:
     mini-20 dataset on Kaggle): run a few queries through the ablation stages and
     assert the UEC shape / invariants hold.
 
-    python -m code.tests.validate_retrieval
-    python -m code.tests.validate_retrieval --kb-dir /kaggle/input/wixqa-kb-mini20
+    python -m enterprise.tests.validate_retrieval
+    python -m enterprise.tests.validate_retrieval --kb-dir /kaggle/input/wixqa-kb-1k
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ import argparse
 
 import numpy as np
 
-from code.src.retrieval.fusion import _minmax
-from code.pipelines.evaluate_retrieval import _metrics, _ranked_articles, STAGES
+from enterprise.src.retrieval.fusion import _minmax, _minmax_positive, Fusion
+from enterprise.pipelines.evaluate_retrieval import _metrics, _ranked_articles, STAGES
 
 
 def _check(name: str, cond: bool) -> bool:
@@ -58,14 +58,74 @@ def pure_logic_checks() -> bool:
 
     ok &= _check("ladder is cumulative", STAGES["dense"].use_rerank is False
                  and STAGES["fusion"].use_fusion is True)
+
+    # min-max-positive: divide by max, weakest supported stays > 0
+    mp = _minmax_positive({"a": 1.0, "b": 4.0})
+    ok &= _check("minmax_positive top->1", abs(mp["b"] - 1.0) < 1e-9 and abs(mp["a"] - 0.25) < 1e-9)
+    ok &= _check("minmax_positive empty", _minmax_positive({}) == {})
+
+    ok &= _fusion_invariants()
+    return ok
+
+
+def _fp(**kw):
+    """FusionParams with test defaults; override per case."""
+    from enterprise.src.retrieval.config import FusionParams
+    base = dict(alpha=0.80, beta=0.15, gamma=0.05,
+                meta_reliability={"article": 1.0}, meta_default=0.5,
+                pool_size=30, kg_gate=True, mode="banded", tie_band=0.05)
+    base.update(kw)
+    return FusionParams(**base)
+
+
+def _fusion_invariants() -> bool:
+    """Fusion must never demote a chunk the reranker clearly preferred.
+
+    BANDED mode (default): rerank is authoritative; KG/meta only reorder chunks
+    whose rerank probabilities are within tie_band. ADDITIVE mode (legacy): the
+    weighted sum, kept for ablation.
+    """
+    from enterprise.src.retrieval.config import RetrievalConfig
+
+    class _KB:  # meta lookup only; every chunk is a plain 'article'
+        def get_metadata(self, cid): return {"article_type": "article"}
+
+    cfg = RetrievalConfig.load()
+    kb = _KB()
+    # logits far apart -> distinct bands; e,f near-tied at the top.
+    rerank = {"a": 4.0, "b": 1.0, "c": -1.0, "d": -3.0}
+    tied = {"e": 3.00, "f": 2.99}   # sigmoid gap ~0.0002 << tie_band
+
+    # --- banded: a clear rerank leader is never overtaken by KG -------------
+    cfg.fusion = _fp(mode="banded")
+    fused = Fusion(kb, cfg).fuse(rerank, {"c": 9.0, "d": 9.0}, top_k=4)
+    order = [f.chunk_id for f in fused]
+    ok = _check("banded: strong KG on weak chunks can't beat rerank leader",
+                order == ["a", "b", "c", "d"])
+
+    # --- banded: within a genuine tie, KG decides ---------------------------
+    cfg.fusion = _fp(mode="banded", tie_band=0.05)
+    fused = Fusion(kb, cfg).fuse(tied, {"f": 5.0}, top_k=2)  # f slightly lower but KG-backed
+    ok &= _check("banded: KG breaks a true tie (f over e)",
+                 [f.chunk_id for f in fused] == ["f", "e"])
+
+    # --- banded: no KG => exact rerank order --------------------------------
+    cfg.fusion = _fp(mode="banded")
+    order = [f.chunk_id for f in Fusion(kb, cfg).fuse(rerank, {}, top_k=4)]
+    ok &= _check("banded: no KG -> rerank order", order == ["a", "b", "c", "d"])
+
+    # --- additive (legacy) still works & respears the gate ------------------
+    cfg.fusion = _fp(mode="additive", beta=0.0, gamma=0.0)
+    order = [f.chunk_id for f in Fusion(kb, cfg).fuse(rerank, {}, top_k=4)]
+    ok &= _check("additive: beta=gamma=0 -> rerank order", order == ["a", "b", "c", "d"])
     return ok
 
 
 def _synthetic_dedup_check() -> bool:
     """Dedup logic on hand-built normalized vectors (no KB needed)."""
     print("\n== dedup logic (synthetic vectors) ==")
-    from code.src.retrieval.config import RetrievalConfig
-    from code.src.retrieval.deduplicator import Deduplicator
+    from enterprise.src.retrieval.config import RetrievalConfig
+    from enterprise.src.retrieval.deduplicator import Deduplicator
 
     cfg = RetrievalConfig.load()
 
@@ -89,9 +149,9 @@ def _synthetic_dedup_check() -> bool:
 
 
 def end_to_end_checks(kb_dir: str | None) -> bool:
-    from code.src.kb.kb_loader import KnowledgeBase
-    from code.src.retrieval.config import RetrievalConfig
-    from code.src.retrieval.retrieval_agent import RetrievalAgent, RetrievalFlags
+    from enterprise.src.kb.kb_loader import KnowledgeBase
+    from enterprise.src.retrieval.config import RetrievalConfig
+    from enterprise.src.retrieval.retrieval_agent import RetrievalAgent, RetrievalFlags
 
     try:
         kb = KnowledgeBase.open(kb_dir)
@@ -116,10 +176,19 @@ def end_to_end_checks(kb_dir: str | None) -> bool:
     ok &= _check("evidence has chunk_id+text",
                  all(e["chunk_id"] and "text" in e for e in dense["evidence"]))
 
+    # Default (Option A): rerank ranks, KG rides along as evidence, not scoring.
     full = agent.retrieve(q, RetrievalFlags())
-    ok &= _check("full pipeline returns <= final_k",
+    ok &= _check("default returns <= final_k",
                  len(full["evidence"]) <= cfg.retrieval.final_k)
     ok &= _check("scores present", all("scores" in e for e in full["evidence"]))
+    ok &= _check("default ranks by rerank (descending)",
+                 all(full["evidence"][i]["scores"]["rerank"]
+                     >= full["evidence"][i + 1]["scores"]["rerank"]
+                     for i in range(len(full["evidence"]) - 1)))
+    # KG evidence should still ride along in the UEC (triples attached / listed).
+    has_kg_evidence = bool(full.get("kg_facts")) or any(
+        e.get("kg_support") for e in full["evidence"])
+    ok &= _check("KG evidence present in UEC (not used for ranking)", has_kg_evidence)
     return ok
 
 

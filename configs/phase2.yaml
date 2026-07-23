@@ -35,6 +35,15 @@ kg:
   entity_link_top_k: 3            # max graph nodes matched per query entity
   max_hops: 2                     # neighbourhood radius around linked nodes
   hop_decay: 0.5                  # kg score multiplier per extra hop (1-hop=1.0)
+  # Hub entities like "site"/"domain" are mentioned by ~everything, so a raw
+  # mention count rewards generic overview articles over the specific answer.
+  # IDF weighting scales each entity's contribution by log(N/df) so a rare,
+  # discriminative entity counts and a hub counts ~0. (ablatable: set false)
+  idf_weighting: true
+  # A linked hub can mention thousands of chunks; adding them all balloons the
+  # rerank pool (2221 in the first run) and slows KG queries. Keep only the
+  # highest-scoring KG chunks as *new* candidates beyond the dense set.
+  max_candidates: 50
 
 # --- Deduplication ---------------------------------------------------------
 dedup:
@@ -52,9 +61,33 @@ rerank:
 # per query). Weights are TUNED on a dev split, not shipped as guesses; these
 # are the starting point for that search.
 fusion:
-  alpha: 0.60        # semantic relevance (cross-encoder rerank score)
-  beta: 0.25         # KG proximity (via evidence_chunk_id)
-  gamma: 0.15        # source-type reliability prior
+  # Rebalanced toward rerank after the first eval: the cross-encoder is by far
+  # the strongest single signal (mrr .646 -> .783), so it should dominate and KG
+  # act as a tie-breaker, not an equal vote. With beta=gamma=0 fusion collapses
+  # exactly to the rerank ranking -> fusion can only improve on it, never regress.
+  alpha: 0.80        # semantic relevance (cross-encoder rerank score)
+  beta: 0.15         # KG proximity (via evidence_chunk_id)
+  gamma: 0.05        # source-type reliability prior
+  # Only the top rerank candidates enter fusion + per-query normalization, so
+  # min-max isn't diluted across a huge, mostly-irrelevant pool (the bug that
+  # let a noisy KG term reorder the good hits). The reranker already sorted the
+  # pool; fusion just re-scores the plausible head.
+  pool_size: 30
+  # KG is a one-sided boost: a chunk with KG support can rise, but a chunk
+  # WITHOUT it is never pushed below a worse-reranked chunk. Prevents the
+  # "About Domains" hub from outranking the actual how-to answer.
+  kg_gate: true
+  # Fusion mode. "banded" (default): the reranker is authoritative; KG/meta only
+  # re-order chunks whose rerank scores are statistically tied. This GUARANTEES
+  # fusion >= rerank (a chunk the reranker clearly preferred is never demoted) —
+  # the fix after additive weighted-sum kept regressing below rerank because
+  # min-max flattened the reranker's margin at the top. "additive" keeps the
+  # legacy alpha*r+beta*g+gamma*m for ablation/comparison.
+  mode: banded
+  # Two chunks are a "tie" if their reranker probabilities differ by < this.
+  # Within a tie, KG then meta decide order; across ties, rerank order holds.
+  # In sigmoid(logit) space so it's model-scale-independent. 0.05 = 5% prob.
+  tie_band: 0.05
   # Metadata reliability prior by article_type. Defensible ordering: an
   # official article is a stronger evidence source than a known issue or a
   # feature request. Justified/ablated in the eval writeup.
