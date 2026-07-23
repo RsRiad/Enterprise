@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Enterprise RAG — Citation-Grounded, Verifiable Retrieval-Augmented Generation
 
 An end-to-end, **hallucination-mitigating** RAG framework evaluated on the
@@ -170,3 +171,6 @@ Kaggle disconnect and they continue from the last checkpoint.
 Stored passages have **no** prefix. Queries must be prefixed with
 `"Represent this sentence for searching relevant passages: "`
 (recorded in `manifest.json → step5_embed.query_prefix`).
+=======
+
+>>>>>>> 271a733106a59555c9da0ece297d98bcdaadd092
